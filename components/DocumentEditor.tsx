@@ -6,7 +6,7 @@ import { EditorContent, useEditor } from "@tiptap/react";
 import { StarterKit } from "@tiptap/starter-kit";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
-import { api, errorMessage, type FullDocument } from "@/lib/api";
+import { api, errorMessage, takeImportWarnings, type FullDocument } from "@/lib/api";
 import { Autosaver, type SaveState } from "@/lib/autosaver";
 import { ShareDialog } from "./ShareDialog";
 import { Toolbar } from "./Toolbar";
@@ -35,6 +35,7 @@ export function DocumentEditor({ user, initial }: Props) {
   const [saveState, setSaveState] = useState<SaveState>({ kind: "saved" });
   const [error, setError] = useState("");
   const [sharing, setSharing] = useState(false);
+  const [warnings, setWarnings] = useState<string[]>([]);
   const renaming = useRef<Promise<void>>(undefined);
 
   const [saver] = useState(
@@ -54,6 +55,14 @@ export function DocumentEditor({ user, initial }: Props) {
     editorProps: { attributes: { "aria-label": "Document content", class: "prose" } },
     onUpdate: ({ editor: e }) => saver.change(e.getHTML()),
   });
+
+  // Read once and cleared, so a refresh does not repeat it. Only set when found: React's
+  // development mode runs effects twice, and the second run must not wipe the first.
+  useEffect(() => {
+    const found = takeImportWarnings(id);
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- sessionStorage exists only in the browser.
+    if (found.length > 0) setWarnings(found);
+  }, [id]);
 
   useEffect(() => {
     if (isNew) router.replace(pathname, { scroll: false });
@@ -193,6 +202,14 @@ export function DocumentEditor({ user, initial }: Props) {
           <p className="notice error" role="alert">
             {error}
           </p>
+        )}
+        {warnings.length > 0 && (
+          <div className="notice" role="status">
+            <p>Imported. {warnings.join(" ")}</p>
+            <button className="button" onClick={() => setWarnings([])}>
+              Got it
+            </button>
+          </div>
         )}
         <EditorContent editor={editor} className="sheet" />
       </main>
