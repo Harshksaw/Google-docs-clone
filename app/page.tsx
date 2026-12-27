@@ -1,8 +1,12 @@
 import { requireUser } from "@/lib/server/auth";
+import { createClient } from "@/lib/server/supabase";
+import { listDocuments } from "@/lib/server/documents";
 import { UserMenu } from "@/components/UserMenu";
+import { DocumentList } from "@/components/DocumentList";
 
 export default async function HomePage() {
   const user = await requireUser();
+  const documents = await listDocuments(await createClient(), user.id);
 
   return (
     <>
@@ -14,12 +18,7 @@ export default async function HomePage() {
         <UserMenu user={user} />
       </header>
       <main className="home">
-        <div className="home-heading">
-          <h1>Documents</h1>
-        </div>
-        <section>
-          <p className="empty">Signed in as {user.email}. The document list arrives in the next step.</p>
-        </section>
+        <DocumentList documents={documents} />
       </main>
     </>
   );
