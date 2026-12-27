@@ -3,6 +3,7 @@
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { createClient } from "@/lib/server/supabase";
+import { isDemoEmail } from "@/lib/demo";
 
 export type AuthFormState = { error?: string; notice?: string; email?: string };
 
@@ -70,6 +71,25 @@ export async function signUp(_prev: AuthFormState, formData: FormData): Promise<
   // With email confirmation on, Supabase returns no session until the link is clicked.
   if (!data.session) {
     return { notice: `Check ${credentials.email} for a link to confirm your account, then sign in.` };
+  }
+  redirect("/");
+}
+
+export async function signInAsDemo(_prev: AuthFormState, formData: FormData): Promise<AuthFormState> {
+  const demoEmail = field(formData, "email");
+  if (!isDemoEmail(demoEmail)) return { error: "That is not a demo account." };
+  const password = process.env.DEMO_PASSWORD;
+  if (!password) return { error: "Demo accounts are not set up on this server." };
+
+  const supabase = await createClient();
+  const { error } = await supabase.auth.signInWithPassword({ email: demoEmail, password });
+  if (error) {
+    return {
+      error:
+        error.code === "invalid_credentials"
+          ? "Demo accounts are not set up yet. Run npm run seed."
+          : authMessage(error.code),
+    };
   }
   redirect("/");
 }
