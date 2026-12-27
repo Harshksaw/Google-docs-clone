@@ -17,6 +17,13 @@ export interface FullDocument extends DocumentSummary {
   version: number;
 }
 
+export interface Share {
+  id: string;
+  name: string;
+  email: string;
+  role: ShareRole;
+}
+
 export class ApiError extends Error {
   constructor(
     /** 0 when the server could not be reached. */
@@ -61,6 +68,11 @@ export const api = {
     request<{ version: number }>("PUT", `/documents/${id}/content`, { content, baseVersion }),
   renameDocument: (id: string, title: string) => request<DocumentSummary>("PATCH", `/documents/${id}`, { title }),
   deleteDocument: (id: string) => request<void>("DELETE", `/documents/${id}`),
+
+  listShares: (id: string) => request<Share[]>("GET", `/documents/${id}/shares`),
+  share: (id: string, email: string, role: ShareRole) =>
+    request<Share[]>("PUT", `/documents/${id}/shares`, { email, role }),
+  unshare: (id: string, userId: string) => request<void>("DELETE", `/documents/${id}/shares/${userId}`),
 };
 
 export function errorMessage(error: unknown): string {

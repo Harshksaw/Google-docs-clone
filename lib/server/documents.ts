@@ -2,7 +2,7 @@ import "server-only";
 import { z } from "zod";
 import type { createClient } from "./supabase";
 import { HttpError, fromDatabaseError, notFound } from "./errors";
-import type { DocumentSummary, FullDocument, Role } from "@/lib/api";
+import type { DocumentSummary, FullDocument, Role, Share, ShareRole } from "@/lib/api";
 import { cleanHtml } from "./html";
 
 // Every query runs as the signed-in user, so row-level security decides what
@@ -137,4 +137,71 @@ export async function renameDocument(supabase: Supabase, userId: string, id: str
 export async function deleteDocument(supabase: Supabase, userId: string, id: string): Promise<void> {
   const rows = check(await supabase.from("documents").delete().eq("id", id).select("id")) ?? [];
   if (rows.length === 0) throw await refusal(supabase, userId, id, "delete");
+}
+
+// Sharing. Only the owner can see the full list or change it; the database
+// function share_document is the only way to grant access.
+
+export const shareRole = z.enum(["viewer", "editor"], { message: "Choose Can edit or Can view." });
+export const shareEmail = z.string().trim().toLowerCase().pipe(z.email("Enter a valid email address."));
+
+type ShareRow = { user_id: string; role: ShareRole; person: { id: string; name: string; email: string } | null };
+
+async function requireOwner(supabase: Supabase, userId: string, id: string) {
+  const summary = await getSummary(supabase, userId, id);
+  if (!summary) throw notFound();
+  if (summary.role !== "owner") throw new HttpError(403, "forbidden", "Only the owner can manage sharing.");
+}
+
+export async function listShares(supabase: Supabase, userId: string, id: string): Promise<Share[]> {
+  await requireOwner(supabase, userId, id);
+  const rows = check(
+    await supabase
+      .from("shares")
+      .select("user_id, role, person:profiles!shares_user_id_fkey(id, name, email)")
+      .eq("document_id", id)
+      .order("created_at"),
+  ) as unknown as ShareRow[];
+  return rows.map((row) => ({
+    id: row.user_id,
+    role: row.role,
+    name: row.person?.name ?? "Unknown",
+    email: row.person?.email ?? "",
+  }));
+}
+
+/** Grants access, or changes the role of someone who already has it. */
+export async function shareDocument(supabase: Supabase, userId: string, id: string, email: string, role: ShareRole) {
+  const { error } = await supabase.rpc("share_document", {
+    doc: id,
+    share_email: shareEmail.parse(email),
+    share_role: shareRole.parse(role),
+  });
+  if (error) {
+    if (error.message.includes("not_owner")) {
+      throw new HttpError(403, "forbidden", "Only the owner can manage sharing.");
+    }
+    if (error.message.includes("unknown_user")) {
+      throw new HttpError(
+        404,
+        "unknown_user",
+        "Nobody has a Folio account with that email. Ask them to sign up first, then share again.",
+      );
+    }
+    if (error.message.includes("already_owner")) {
+      throw new HttpError(400, "already_owner", "You own this document, so you already have access.");
+    }
+    throw fromDatabaseError(error) ?? new Error(error.message);
+  }
+  return listShares(supabase, userId, id);
+}
+
+export async function removeShare(supabase: Supabase, userId: string, id: string, personId: string) {
+  const rows = check(
+    await supabase.from("shares").delete().eq("document_id", id).eq("user_id", personId).select("user_id"),
+  ) ?? [];
+  if (rows.length === 0) {
+    await requireOwner(supabase, userId, id);
+    throw new HttpError(404, "not_found", "That person no longer has access.");
+  }
 }
