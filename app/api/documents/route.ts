@@ -4,7 +4,7 @@ import { requireApiUser } from "@/lib/server/auth";
 import { createDocument } from "@/lib/server/documents";
 import { HttpError, respond } from "@/lib/server/errors";
 
-const body = z.object({ title: z.string().optional() }).strict();
+const body = z.object({ title: z.string().optional(), content: z.string().optional() }).strict();
 
 /** Creates a document owned by the signed-in user. */
 export function POST(request: Request) {
