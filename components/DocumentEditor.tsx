@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowLeft, Check, CloudAlert, LoaderCircle } from "lucide-react";
+import { ArrowLeft, Check, CloudAlert, LoaderCircle, Users } from "lucide-react";
 import { Placeholder } from "@tiptap/extension-placeholder";
 import { EditorContent, useEditor } from "@tiptap/react";
 import { StarterKit } from "@tiptap/starter-kit";
@@ -8,6 +8,7 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { api, errorMessage, type FullDocument } from "@/lib/api";
 import { Autosaver, type SaveState } from "@/lib/autosaver";
+import { ShareDialog } from "./ShareDialog";
 import { Toolbar } from "./Toolbar";
 import { UserMenu } from "./UserMenu";
 
@@ -20,7 +21,7 @@ const extensions = [
   Placeholder.configure({ placeholder: "Start writing…" }),
 ];
 
-type Props = { user: { id: string; name: string }; initial: FullDocument };
+type Props = { user: { id: string; name: string; email: string }; initial: FullDocument };
 
 export function DocumentEditor({ user, initial }: Props) {
   const { id } = initial;
@@ -33,6 +34,7 @@ export function DocumentEditor({ user, initial }: Props) {
   const [title, setTitle] = useState(initial.title);
   const [saveState, setSaveState] = useState<SaveState>({ kind: "saved" });
   const [error, setError] = useState("");
+  const [sharing, setSharing] = useState(false);
   const renaming = useRef<Promise<void>>(undefined);
 
   const [saver] = useState(
@@ -156,7 +158,13 @@ export function DocumentEditor({ user, initial }: Props) {
         <TitleField title={title} editable={canEdit} selectOnMount={isNew} onRename={rename} />
         {canEdit ? <SaveStatus state={saveState} /> : <span className="badge viewer">View only</span>}
         <span className="spacer" />
-        {initial.role !== "owner" && <span className="muted owner-note">Owned by {initial.owner.name}</span>}
+        {initial.role === "owner" ? (
+          <button className="button" onClick={() => setSharing(true)}>
+            <Users size={17} /> <span>Share</span>
+          </button>
+        ) : (
+          <span className="muted owner-note">Owned by {initial.owner.name}</span>
+        )}
         <UserMenu user={user} beforeSignOut={finishSaving} />
       </header>
 
@@ -188,6 +196,8 @@ export function DocumentEditor({ user, initial }: Props) {
         )}
         <EditorContent editor={editor} className="sheet" />
       </main>
+
+      {sharing && <ShareDialog documentId={id} owner={user} onClose={() => setSharing(false)} />}
     </>
   );
 }
