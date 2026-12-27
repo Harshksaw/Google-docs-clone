@@ -170,3 +170,4 @@ input.title-field:hover { border-color: var(--line); }
 .rename-form input { flex: 1; min-width: 0; height: 36px; padding: 0 10px; border: 1px solid var(--accent); border-radius: 8px; font-weight: 580; }
 .document-list li .icon-button { opacity: 0.75; }
 .document-list li:hover .icon-button, .document-list li .icon-button:focus-visible { opacity: 1; }
+.share-dialog .notice { margin: 12px 0 0; }
