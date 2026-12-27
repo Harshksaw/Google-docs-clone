@@ -2,7 +2,8 @@ import "server-only";
 import { z } from "zod";
 import type { createClient } from "./supabase";
 import { HttpError, fromDatabaseError, notFound } from "./errors";
-import type { DocumentSummary, Role } from "@/lib/api";
+import type { DocumentSummary, FullDocument, Role } from "@/lib/api";
+import { cleanHtml } from "./html";
 
 // Every query runs as the signed-in user, so row-level security decides what
 // they can see and change. A refused update or delete does not raise: it simply
@@ -67,8 +68,51 @@ export async function getSummary(supabase: Supabase, userId: string, id: string)
   return row ? toSummary(row, userId) : null;
 }
 
-export async function createDocument(supabase: Supabase, userId: string, input: { title?: string }) {
-  const values: { title?: string } = input.title === undefined ? {} : { title: title.parse(input.title) };
+export const MAX_CONTENT_LENGTH = 1_000_000;
+
+/** Cleans HTML to the editor's allowlist and checks it fits the column. */
+function cleanContent(html: string): string {
+  const cleaned = cleanHtml(html);
+  if (cleaned.length > MAX_CONTENT_LENGTH) {
+    throw new HttpError(413, "too_large", "This document is too long to save. Split it into smaller documents.");
+  }
+  return cleaned;
+}
+
+/** The whole document, for the editor. Null means it does not exist or is not shared with the user. */
+export async function getDocument(supabase: Supabase, userId: string, id: string): Promise<FullDocument | null> {
+  const row = check(
+    await supabase.from("documents").select(`${SUMMARY_COLUMNS}, content, version`).eq("id", id).maybeSingle(),
+  ) as unknown as (SummaryRow & { content: string; version: number }) | null;
+  return row ? { ...toSummary(row, userId), content: row.content, version: row.version } : null;
+}
+
+/**
+ * Saves content only if nobody has saved since baseVersion. When no row changes,
+ * reads the document again to say why: someone else saved first (409), the user
+ * can only view it (403), or it is gone or no longer shared with them (404).
+ */
+export async function saveContent(supabase: Supabase, userId: string, id: string, content: string, baseVersion: number) {
+  const rows = check(
+    await supabase
+      .from("documents")
+      .update({ content: cleanContent(content) })
+      .eq("id", id)
+      .eq("version", baseVersion)
+      .select("version"),
+  ) as { version: number }[] | null;
+  if (rows && rows.length > 0) return { version: rows[0].version };
+
+  const latest = await getDocument(supabase, userId, id);
+  if (!latest) throw new HttpError(404, "not_found", "This document was deleted, or you no longer have access to it.");
+  if (latest.role === "viewer") throw new HttpError(403, "forbidden", "You can now only view this document.");
+  const by = latest.updatedBy ?? "Someone else";
+  throw new HttpError(409, "conflict", `${by} saved a newer version while you were editing.`);
+}
+
+export async function createDocument(supabase: Supabase, userId: string, input: { title?: string; content?: string }) {
+  const values: { title?: string; content?: string } = input.title === undefined ? {} : { title: title.parse(input.title) };
+  if (input.content !== undefined) values.content = cleanContent(input.content);
   const row = check(await supabase.from("documents").insert(values).select(SUMMARY_COLUMNS).single());
   return toSummary(row as unknown as SummaryRow, userId);
 }

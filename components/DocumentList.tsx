@@ -29,7 +29,7 @@ export function DocumentList({ documents }: { documents: DocumentSummary[] }) {
   const create = () =>
     run(async () => {
       const created = await api.createDocument();
-      setRenamingId(created.id);
+      router.push(`/d/${created.id}?new=1`);
     });
 
   const rename = (target: DocumentSummary, title: string) =>

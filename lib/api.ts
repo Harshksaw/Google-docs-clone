@@ -12,6 +12,11 @@ export interface DocumentSummary {
   updatedBy: string | null;
 }
 
+export interface FullDocument extends DocumentSummary {
+  content: string;
+  version: number;
+}
+
 export class ApiError extends Error {
   constructor(
     /** 0 when the server could not be reached. */
@@ -49,7 +54,11 @@ async function request<T>(method: string, path: string, body?: unknown): Promise
 }
 
 export const api = {
-  createDocument: (init: { title?: string } = {}) => request<DocumentSummary>("POST", "/documents", init),
+  getDocument: (id: string) => request<FullDocument>("GET", `/documents/${id}`),
+  createDocument: (init: { title?: string; content?: string } = {}) =>
+    request<DocumentSummary>("POST", "/documents", init),
+  saveContent: (id: string, content: string, baseVersion: number) =>
+    request<{ version: number }>("PUT", `/documents/${id}/content`, { content, baseVersion }),
   renameDocument: (id: string, title: string) => request<DocumentSummary>("PATCH", `/documents/${id}`, { title }),
   deleteDocument: (id: string) => request<void>("DELETE", `/documents/${id}`),
 };
