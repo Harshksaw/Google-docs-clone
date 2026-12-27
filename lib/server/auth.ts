@@ -2,6 +2,7 @@ import "server-only";
 import { cache } from "react";
 import { redirect } from "next/navigation";
 import { createClient } from "./supabase";
+import { unauthorized } from "./errors";
 
 export type CurrentUser = { id: string; name: string; email: string };
 
@@ -25,4 +26,11 @@ export async function requireUser(): Promise<CurrentUser> {
   const user = await getCurrentUser();
   if (!user) redirect("/sign-in");
   return user;
+}
+
+/** For API routes: the signed-in user and their Supabase client, or a 401. */
+export async function requireApiUser() {
+  const user = await getCurrentUser();
+  if (!user) throw unauthorized();
+  return { user, supabase: await createClient() };
 }
