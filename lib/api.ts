@@ -1,0 +1,59 @@
+// Types shared by the server and the browser, and the browser's fetch wrapper.
+export type ShareRole = "viewer" | "editor";
+export type Role = "owner" | ShareRole;
+
+export interface DocumentSummary {
+  id: string;
+  title: string;
+  role: Role;
+  owner: { id: string; name: string };
+  updatedAt: string;
+  /** Name of the last person to change it, if we may see their profile. */
+  updatedBy: string | null;
+}
+
+export class ApiError extends Error {
+  constructor(
+    /** 0 when the server could not be reached. */
+    readonly status: number,
+    readonly code: string,
+    message: string,
+  ) {
+    super(message);
+  }
+}
+
+async function request<T>(method: string, path: string, body?: unknown): Promise<T> {
+  const isForm = body instanceof FormData;
+  let response: Response;
+  try {
+    response = await fetch(`/api${path}`, {
+      method,
+      headers: body === undefined || isForm ? undefined : { "Content-Type": "application/json" },
+      body: body === undefined ? undefined : isForm ? body : JSON.stringify(body),
+    });
+  } catch {
+    throw new ApiError(0, "offline", "Could not reach the server. Check your connection and try again.");
+  }
+  if (response.status === 204) return undefined as T;
+
+  const data = await response.json().catch(() => null);
+  if (!response.ok) {
+    throw new ApiError(
+      response.status,
+      data?.error?.code ?? "unknown",
+      data?.error?.message ?? "Something went wrong. Please try again.",
+    );
+  }
+  return data as T;
+}
+
+export const api = {
+  createDocument: (init: { title?: string } = {}) => request<DocumentSummary>("POST", "/documents", init),
+  renameDocument: (id: string, title: string) => request<DocumentSummary>("PATCH", `/documents/${id}`, { title }),
+  deleteDocument: (id: string) => request<void>("DELETE", `/documents/${id}`),
+};
+
+export function errorMessage(error: unknown): string {
+  return error instanceof ApiError ? error.message : "Something went wrong. Please try again.";
+}
