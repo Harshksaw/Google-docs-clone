@@ -163,3 +163,6 @@ input.title-field:hover { border-color: var(--line); }
   height: 40px; padding: 0 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--paper); font-weight: 400;
 }
 .auth-form .button { height: 40px; margin-top: 4px; }
+.demo-accounts { margin-top: 36px; padding-top: 24px; border-top: 1px solid var(--line); }
+.demo-accounts h2 { margin-bottom: 4px; font-size: 16px; }
+.demo-accounts .account-list { margin-top: 14px; }
