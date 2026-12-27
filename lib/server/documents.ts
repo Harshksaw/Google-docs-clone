@@ -106,8 +106,12 @@ export async function saveContent(supabase: Supabase, userId: string, id: string
   const latest = await getDocument(supabase, userId, id);
   if (!latest) throw new HttpError(404, "not_found", "This document was deleted, or you no longer have access to it.");
   if (latest.role === "viewer") throw new HttpError(403, "forbidden", "You can now only view this document.");
-  const by = latest.updatedBy ?? "Someone else";
-  throw new HttpError(409, "conflict", `${by} saved a newer version while you were editing.`);
+  const { data: author } = await supabase.from("documents").select("updated_by").eq("id", id).maybeSingle();
+  const message =
+    author?.updated_by === userId
+      ? "You saved a newer version in another tab or window."
+      : `${latest.updatedBy ?? "Someone else"} saved a newer version while you were editing.`;
+  throw new HttpError(409, "conflict", message);
 }
 
 export async function createDocument(supabase: Supabase, userId: string, input: { title?: string; content?: string }) {
