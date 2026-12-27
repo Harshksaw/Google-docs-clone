@@ -171,3 +171,16 @@ input.title-field:hover { border-color: var(--line); }
 .document-list li .icon-button { opacity: 0.75; }
 .document-list li:hover .icon-button, .document-list li .icon-button:focus-visible { opacity: 1; }
 .share-dialog .notice { margin: 12px 0 0; }
+
+/* Polish */
+@media (prefers-reduced-motion: no-preference) {
+  .save-status.saving svg { animation: spin 1s linear infinite; }
+}
+@keyframes spin { to { transform: rotate(360deg); } }
+.share-dialog select:disabled, .document-list .icon-button:disabled { opacity: 0.4; }
+@media (max-width: 680px) {
+  .home { padding: 28px 16px 60px; }
+  .home-actions { width: 100%; }
+  .home-actions .button { flex: 1; }
+  .toolbar { justify-content: flex-start; }
+}

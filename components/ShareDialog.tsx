@@ -14,6 +14,7 @@ type Props = {
 // No list of suggested people: with real accounts it would reveal everyone's email.
 export function ShareDialog({ documentId, owner, onClose }: Props) {
   const dialog = useRef<HTMLDialogElement>(null);
+  const emailInput = useRef<HTMLInputElement>(null);
   const [shares, setShares] = useState<Share[] | null>(null);
   const [email, setEmail] = useState("");
   const [role, setRole] = useState<ShareRole>("editor");
@@ -24,6 +25,7 @@ export function ShareDialog({ documentId, owner, onClose }: Props) {
   useEffect(() => {
     const element = dialog.current;
     element?.showModal();
+    emailInput.current?.focus(); // showModal would otherwise focus the Close button.
     api.listShares(documentId).then(setShares, (e) => setError(errorMessage(e)));
     return () => element?.close();
   }, [documentId]);
@@ -71,8 +73,8 @@ export function ShareDialog({ documentId, owner, onClose }: Props) {
       <form onSubmit={submit}>
         <input
           type="email"
+          ref={emailInput}
           required
-          autoFocus
           placeholder="Email of someone with a Folio account"
           aria-label="Email address"
           value={email}
