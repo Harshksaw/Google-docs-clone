@@ -1,9 +1,9 @@
 "use client";
 
-import { Check, Pencil, Plus, Trash2, X } from "lucide-react";
+import { Check, FileUp, Pencil, Plus, Trash2, X } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { useState, useTransition } from "react";
-import { api, errorMessage, type DocumentSummary } from "@/lib/api";
+import { useRef, useState, useTransition } from "react";
+import { api, errorMessage, stashImportWarnings, type DocumentSummary } from "@/lib/api";
 import { timeAgo } from "@/lib/format";
 
 export function DocumentList({ documents }: { documents: DocumentSummary[] }) {
@@ -12,6 +12,7 @@ export function DocumentList({ documents }: { documents: DocumentSummary[] }) {
   const [busy, setBusy] = useState(false);
   const [renamingId, setRenamingId] = useState<string | null>(null);
   const [refreshing, startRefresh] = useTransition();
+  const fileInput = useRef<HTMLInputElement>(null);
 
   async function run(action: () => Promise<void>) {
     setError("");
@@ -30,6 +31,13 @@ export function DocumentList({ documents }: { documents: DocumentSummary[] }) {
     run(async () => {
       const created = await api.createDocument();
       router.push(`/d/${created.id}?new=1`);
+    });
+
+  const importFile = (file: File) =>
+    run(async () => {
+      const { document, warnings } = await api.importDocument(file);
+      stashImportWarnings(document.id, warnings);
+      router.push(`/d/${document.id}`);
     });
 
   const rename = (target: DocumentSummary, title: string) =>
@@ -53,10 +61,25 @@ export function DocumentList({ documents }: { documents: DocumentSummary[] }) {
       <div className="home-heading">
         <h1>Documents</h1>
         <div className="home-actions">
+          <button className="button" disabled={busy} onClick={() => fileInput.current?.click()}>
+            <FileUp size={17} /> Import file
+          </button>
           <button className="button primary" disabled={busy} onClick={create}>
             <Plus size={17} /> New document
           </button>
         </div>
+        <p className="muted import-hint">Import turns a .txt, .md or .docx file (up to 2 MB) into a new document.</p>
+        <input
+          ref={fileInput}
+          type="file"
+          accept=".txt,.md,.docx"
+          hidden
+          onChange={(event) => {
+            const file = event.target.files?.[0];
+            event.target.value = ""; // So choosing the same file again still fires.
+            if (file) void importFile(file);
+          }}
+        />
       </div>
       {error && (
         <p className="notice error" role="alert">
@@ -66,7 +89,7 @@ export function DocumentList({ documents }: { documents: DocumentSummary[] }) {
       <section aria-labelledby="owned-heading">
         <h2 id="owned-heading">Owned by you</h2>
         {owned.length === 0 ? (
-          <p className="empty">You have no documents yet. Create one to get started.</p>
+          <p className="empty">You have no documents yet. Create one, or import a file.</p>
         ) : (
           <ul className="document-list">
             {owned.map((d) => (

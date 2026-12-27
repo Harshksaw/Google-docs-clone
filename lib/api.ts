@@ -66,6 +66,11 @@ export const api = {
     request<DocumentSummary>("POST", "/documents", init),
   saveContent: (id: string, content: string, baseVersion: number) =>
     request<{ version: number }>("PUT", `/documents/${id}/content`, { content, baseVersion }),
+  importDocument: (file: File) => {
+    const form = new FormData();
+    form.append("file", file);
+    return request<{ document: DocumentSummary; warnings: string[] }>("POST", "/documents/import", form);
+  },
   renameDocument: (id: string, title: string) => request<DocumentSummary>("PATCH", `/documents/${id}`, { title }),
   deleteDocument: (id: string) => request<void>("DELETE", `/documents/${id}`),
 
@@ -77,4 +82,15 @@ export const api = {
 
 export function errorMessage(error: unknown): string {
   return error instanceof ApiError ? error.message : "Something went wrong. Please try again.";
+}
+
+/** Import warnings travel to the editor once, so they do not come back after a refresh. */
+const warningsKey = (id: string) => `folio:import-warnings:${id}`;
+export function stashImportWarnings(id: string, warnings: string[]) {
+  if (warnings.length > 0) sessionStorage.setItem(warningsKey(id), JSON.stringify(warnings));
+}
+export function takeImportWarnings(id: string): string[] {
+  const raw = sessionStorage.getItem(warningsKey(id));
+  sessionStorage.removeItem(warningsKey(id));
+  return raw ? (JSON.parse(raw) as string[]) : [];
 }
